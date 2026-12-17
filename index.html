@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Interview Question Dashboard</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Asked card unmistakable emerald green styling */
+    .card-asked {
+      background-color: #ecfdf5 !important;
+      border: 2px solid #10b981 !important;
+      border-left: 6px solid #059669 !important;
+    }
+    .card-unasked {
+      background-color: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #cbd5e1;
+    }
+
+    /* Remote update emerald glow pulse (1.2s) */
+    @keyframes emeraldPulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+      50% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0.15); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .remote-glow {
+      animation: emeraldPulse 1.2s ease-out;
+    }
+
+    /* Navigator jump highlight */
+    @keyframes jumpHighlight {
+      0% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.6); }
+      50% { box-shadow: 0 0 0 8px rgba(79, 70, 229, 0.18); }
+      100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+    }
+    .jump-flash {
+      animation: jumpHighlight 1.1s ease-out;
+    }
+
+    /* Accordion transition */
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.25s ease-out, opacity 0.2s ease-out;
+      opacity: 0;
+    }
+    .accordion-content.open {
+      max-height: 500px;
+      opacity: 1;
+    }
+
+    /* Star button transitions */
+    .star-btn {
+      transition: transform 0.12s ease, color 0.12s ease;
+    }
+    .star-btn:hover {
+      transform: scale(1.18);
+    }
+
+    /* Toast animation */
+    @keyframes toastIn {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .toast-item {
+      animation: toastIn 0.2s ease-out;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Clean Print / PDF report */
+    .print-only { display: none; }
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .question-card, .list-row {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        box-shadow: none !important;
+      }
+      body.print-asked-only .item-unasked {
+        display: none !important;
+      }
+      .accordion-content {
+        max-height: none !important;
+        opacity: 1 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased print-asked-only selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Notification Stack -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none"></div>
+
+  <!-- Sticky Top Header -->
+  <header class="no-print sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- App Title & Sync Status -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-sm shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">Student Interview Question Dashboard</h1>
+              <button id="sync-status-btn" onclick="openCloudSetupModal()" title="Click to configure Cloud Sync"
+                class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span id="sync-status-text">Same-Browser Sync</span>
+              </button>
+            </div>
+            <p id="last-sync-text" class="text-[11px] text-slate-500 mt-0.5 truncate">iCATT Accounting, Finance, Tax &amp; Software • Real-time collaborative board</p>
+          </div>
+        </div>
+
+        <!-- Collaboration & Utility Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Session Code & Copy Link -->
+          <div class="inline-flex items-center bg-slate-100 border border-slate-200 rounded-xl overflow-hidden">
+            <button onclick="openJoinModal()" title="Join another session by code"
+              class="px-2.5 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-200 transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 20l4-16m2 16l4-16M6 9h14M4 15h14"/>
+              </svg>
+              <span id="header-session-code">INT-0000</span>
+            </button>
+            <button onclick="copySessionLink()" title="Copy shareable live link"
+              class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+              </svg>
+              <span>Copy Link</span>
+            </button>
+          </div>
+
+          <!-- All Candidates -->
+          <button onclick="openCandidatesModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition shadow-sm">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span class="hidden sm:inline">All Candidates</span>
+            <span id="candidates-count-badge" class="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">1</span>
+          </button>
+
+          <!-- New Session -->
+          <button onclick="createNewSession()"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white transition shadow-sm">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            <span>New Session</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Secondary Quick-Action Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 pt-2.5 border-t border-slate-100">
+        <div class="flex items-center gap-2 text-[11px] text-slate-600 flex-wrap">
+          <span class="inline-flex items-center gap-1.5 font-semibold">
+            <span class="w-3 h-3 rounded-sm bg-emerald-500 border border-emerald-600"></span>
+            Green = Already Asked (skip)
+          </span>
+          <span class="text-slate-300">|</span>
+          <span class="inline-flex items-center gap-1.5 font-semibold">
+            <span class="w-3 h-3 rounded-sm bg-white border border-slate-300"></span>
+            White = Unasked
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="copySummary()"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"/>
+            </svg>
+            <span>Copy Summary</span>
+          </button>
+          <button onclick="exportCSV()"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            <span>Export CSV</span>
+          </button>
+          <button onclick="window.print()"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100 border border-slate-200 transition">
+            <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2z"/>
+            </svg>
+            <span>Print / PDF</span>
+          </button>
+          <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 pl-1 cursor-pointer select-none">
+            <input id="print-include-unasked" type="checkbox" onchange="togglePrintMode(this.checked)" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>Include unasked in PDF</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print Report Header -->
+  <div class="print-only max-w-5xl mx-auto px-6 pt-6 pb-4 border-b-2 border-slate-800 mb-6">
+    <div class="flex items-start justify-between">
+      <div>
+        <h1 class="text-2xl font-extrabold text-slate-900">Student Interview Evaluation Report</h1>
+        <p class="text-sm text-slate-700 mt-1">Session Code: <strong id="print-session-code"></strong></p>
+      </div>
+      <div class="text-right text-xs text-slate-600">
+        <p>Printed: <span id="print-generated-date"></span></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Student Details & Unified KPI Overview Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <!-- Student Name -->
+          <div>
+            <label for="input-student-name" class="block text-xs font-semibold text-slate-600 mb-1.5">Student Name</label>
+            <input id="input-student-name" type="text" placeholder="Enter student name..."
+              oninput="handleProfileInput('studentName', this.value)"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition" />
+          </div>
+          <!-- Date of Interview -->
+          <div>
+            <label for="input-interview-date" class="block text-xs font-semibold text-slate-600 mb-1.5">Date of Interview</label>
+            <input id="input-interview-date" type="date"
+              oninput="handleProfileInput('interviewDate', this.value)"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition" />
+          </div>
+          <!-- Position / Track (Optional) -->
+          <div>
+            <label for="input-track" class="block text-xs font-semibold text-slate-600 mb-1.5">Position / Track <span class="text-slate-400 font-normal">(Optional)</span></label>
+            <input id="input-track" type="text" placeholder="e.g., Accounts Executive / GST &amp; VAT"
+              oninput="handleProfileInput('track', this.value)"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/70 focus:bg-white text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified KPI Summary Strip -->
+      <div class="bg-slate-50 border-t border-slate-200 px-4 sm:px-5 py-4">
+        <div class="grid grid-cols-2 lg:grid-cols-12 gap-4 items-center">
+          <!-- Asked Progress -->
+          <div class="col-span-2 lg:col-span-3">
+            <div class="flex items-center justify-between text-xs font-semibold mb-1.5">
+              <span class="text-slate-600">Asked Progress</span>
+              <span id="kpi-asked-fraction" class="font-extrabold text-emerald-700">0 / 100</span>
+            </div>
+            <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+              <div id="kpi-asked-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Remaining Unasked -->
+          <div class="lg:col-span-2 lg:border-l border-slate-200 lg:pl-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Remaining</p>
+            <p class="text-xl font-extrabold text-slate-900 leading-tight"><span id="kpi-remaining">100</span> <span class="text-xs font-medium text-slate-500">unasked</span></p>
+          </div>
+
+          <!-- Average Rating (Scored only) -->
+          <div class="lg:col-span-2 lg:border-l border-slate-200 lg:pl-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Rating</p>
+            <p class="text-xl font-extrabold text-amber-600 leading-tight"><span id="kpi-avg">0.0</span> <span class="text-xs font-semibold text-slate-400">/ 5.0 ★</span></p>
+          </div>
+
+          <!-- Total Marks -->
+          <div class="col-span-2 lg:col-span-2 lg:border-l border-slate-200 lg:pl-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Marks</p>
+            <p class="text-xl font-extrabold text-slate-900 leading-tight"><span id="kpi-total-marks">0</span> <span class="text-xs font-medium text-slate-500">/ <span id="kpi-max-marks">0</span></span></p>
+          </div>
+
+          <!-- Category 4-Bar Breakdown -->
+          <div class="col-span-2 lg:col-span-3 lg:border-l border-slate-200 lg:pl-4 grid grid-cols-2 gap-2" id="category-breakdown">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Question Navigator Grid (1–100) -->
+    <section class="no-print bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <button type="button" onclick="toggleNavigator()" class="w-full flex items-center justify-between px-4 sm:px-5 py-3 text-left hover:bg-slate-50 transition">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <svg id="nav-chevron" class="w-4 h-4 text-slate-500 transition-transform rotate-90" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+          </svg>
+          <span class="text-xs sm:text-sm font-bold text-slate-900">Question Navigator Grid (1–<span id="nav-total-count">100</span>)</span>
+          <span class="hidden sm:inline-flex items-center gap-3 text-[11px] text-slate-500 ml-2">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-white border border-slate-300"></span> Unasked</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span> Asked &amp; Scored</span>
+            <span class="inline-flex items-center gap-1 relative"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500 ring-2 ring-amber-400"></span> Pending Stars</span>
+          </span>
+        </div>
+        <span class="text-[11px] font-semibold text-emerald-700" id="nav-toggle-label">Hide Grid</span>
+      </button>
+      <div id="navigator-panel" class="px-4 sm:px-5 pb-4 pt-1 border-t border-slate-100">
+        <div id="navigator-grid" class="grid grid-cols-10 sm:grid-cols-15 md:grid-cols-20 lg:grid-cols-25 gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Filters, Search, View Switcher & Manage Questions -->
+    <section class="no-print space-y-3">
+      <!-- Row 1: Status Filter Pills + Hide Asked Toggle + View Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-1.5" id="status-filter-pills">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Quick Hide Asked Switch -->
+          <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 shadow-xs cursor-pointer select-none hover:bg-slate-50 transition">
+            <input id="hide-asked-toggle" type="checkbox" onchange="setHideAsked(this.checked)" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span class="text-xs font-semibold text-slate-700">Hide Asked</span>
+          </label>
+
+          <!-- Card vs Compact List View -->
+          <div class="inline-flex bg-slate-200/70 p-0.5 rounded-xl border border-slate-200">
+            <button id="view-card-btn" onclick="setViewMode('card')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Cards</button>
+            <button id="view-list-btn" onclick="setViewMode('list')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Compact List</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 2: Level Tabs + Search + Add / Bulk Import -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0" id="level-tabs">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div class="relative flex-1 sm:w-64">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+            </svg>
+            <input id="search-input" type="text" placeholder="Search Q#, topic, question, hint..."
+              oninput="renderQuestions()"
+              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 shadow-xs" />
+          </div>
+          <button onclick="openQuestionModal()" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-sm shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            <span>Add Question</span>
+          </button>
+          <button onclick="openBulkImportModal()" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold transition shadow-xs shrink-0">
+            <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M8 12l4-4m0 0l4 4m-4-4v12"/>
+            </svg>
+            <span>Bulk Import</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Questions Container -->
+    <section id="questions-container" class="space-y-3">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Overall Remarks Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+      <div class="flex items-center gap-2.5 mb-2.5">
+        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Overall Interview Notes &amp; Recommendation</h2>
+          <p class="text-[11px] text-slate-500">Live-synced final observations</p>
+        </div>
+      </div>
+      <textarea id="input-final-notes" rows="3"
+        placeholder="Add overall strengths, areas to improve, software readiness, and hiring recommendation..."
+        oninput="handleProfileInput('finalNotes', this.value)"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50/50 focus:bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition"></textarea>
+    </section>
+
+    <footer class="no-print text-center text-xs text-slate-400 pb-6">
+      Student Interview Question Dashboard • Unified live-synced scoring board
+    </footer>
+  </main>
+
+  <!-- MODAL: Cloud Sync Setup (Paste Firebase Config) -->
+  <div id="modal-cloud" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Cloud Sync Setup (Real-Time Across Devices)</h3>
+          <p class="text-xs text-slate-500">Connect your free Firebase project without editing HTML</p>
+        </div>
+        <button onclick="closeModal('modal-cloud')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <ol class="text-xs text-slate-700 space-y-1.5 list-decimal list-inside bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          <li>Create a free project at <span class="font-semibold text-indigo-600">console.firebase.google.com</span></li>
+          <li>Enable <strong>Anonymous</strong> sign-in under <strong>Build → Authentication</strong></li>
+          <li>Create a <strong>Firestore Database</strong> (start in test mode for testing)</li>
+          <li>Copy your Web App <code>firebaseConfig</code> JSON object and paste it below</li>
+        </ol>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Firebase Config JSON</label>
+          <textarea id="firebase-config-input" rows="5" placeholder='{&#10;  "apiKey": "...",&#10;  "authDomain": "...",&#10;  "projectId": "...",&#10;  "appId": "..."&#10;}'
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"></textarea>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="clearCustomFirebaseConfig()" class="px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition">Clear Custom Config</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal('modal-cloud')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Close</button>
+            <button type="button" onclick="saveCustomFirebaseConfig()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Save &amp; Connect</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: All Candidates -->
+  <div id="modal-candidates" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">All Candidates &amp; Saved Sessions</h3>
+          <p class="text-xs text-slate-500">Switch between student interviews or remove old sessions</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('modal-candidates'); createNewSession();" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">+ New Session</button>
+          <button onclick="closeModal('modal-candidates')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="overflow-y-auto p-4 sm:p-5 flex-1">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th class="py-2.5 px-3">Student Name</th>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Session</th>
+                <th class="py-2.5 px-3 text-center">Asked</th>
+                <th class="py-2.5 px-3 text-center">Total Marks</th>
+                <th class="py-2.5 px-3 text-center">Avg Rating</th>
+                <th class="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="candidates-table-body" class="divide-y divide-slate-100 text-xs">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Join Session by Code -->
+  <div id="modal-join" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">Join Interview Session</h3>
+        <button onclick="closeModal('modal-join')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form onsubmit="submitJoinCode(event)" class="p-5 space-y-4">
+        <p class="text-xs text-slate-600">Enter the session code shared with you (e.g., <strong class="text-emerald-700">INT-4829</strong>) to sync live.</p>
+        <input id="join-code-input" type="text" required placeholder="INT-XXXX" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold uppercase tracking-wider text-center focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-join')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Join Session</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Question -->
+  <div id="modal-question" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-lg overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 id="modal-question-title" class="text-base font-bold text-slate-900">Add Question</h3>
+        <button onclick="closeModal('modal-question')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form onsubmit="saveQuestionForm(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="q-form-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Level</label>
+            <select id="q-form-level" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+              <option value="Basic">Basic</option>
+              <option value="Intermediate">Intermediate</option>
+              <option value="Advanced">Advanced</option>
+              <option value="Practical">Practical</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+            <input id="q-form-category" type="text" required placeholder="e.g., India GST"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Question</label>
+          <textarea id="q-form-text" rows="3" required placeholder="Enter the interview question..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Expected Answer / Rubric Hint (Optional)</label>
+          <textarea id="q-form-hint" rows="2" placeholder="Concise expected points..."
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('modal-question')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Save Question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Bulk Import Questions -->
+  <div id="modal-bulk" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Bulk Import Questions</h3>
+          <p class="text-xs text-slate-500">Paste lines or upload a CSV file to append or replace questions</p>
+        </div>
+        <button onclick="closeModal('modal-bulk')" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5">
+        <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3">
+          Format one question per line as: <code>Level | Category | Question | Hint</code><br />
+          Or paste plain questions one per line (defaults to <strong>Basic</strong>).
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold cursor-pointer hover:bg-indigo-100 transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M12 4v12m0 0l-4-4m4 4l4-4"/></svg>
+            <span>Upload CSV</span>
+            <input type="file" accept=".csv,.txt" onchange="handleBulkFile(event)" class="hidden" />
+          </label>
+          <select id="bulk-mode" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700">
+            <option value="append">Append to existing list</option>
+            <option value="replace">Replace entire question bank</option>
+          </select>
+        </div>
+        <textarea id="bulk-textarea" rows="7" placeholder="Basic | Accounting Basics | What is a contra entry? | Entry involving both Cash and Bank..."
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-bulk')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          <button type="button" onclick="submitBulkImport()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">Import Questions</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Custom Confirmation -->
+  <div id="modal-confirm" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-5">
+      <h3 id="confirm-title" class="text-sm font-bold text-slate-900">Confirm</h3>
+      <p id="confirm-msg" class="text-xs text-slate-600 mt-1">Are you sure?</p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button onclick="closeModal('modal-confirm')" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button id="confirm-ok-btn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Script: 100 Questions + Firebase v11 Real-Time Sync + Same-Browser Fallback -->
+  <script type="module">
+    import { initializeApp, getApps, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Full 100 distinct Accounting, Finance, Tax & Software questions (25 per level)
+    const DEFAULT_QUESTIONS = [
+      // === BASIC (Q1–Q25) ===
+      { id: 'q1', level: 'Basic', category: 'Accounting Basics', text: 'Explain the three Golden Rules of Accounting with one real-life transaction example for each.', hint: 'Personal: Dr receiver, Cr giver. Real: Dr what comes in, Cr what goes out. Nominal: Dr expenses/losses, Cr incomes/gains.' },
+      { id: 'q2', level: 'Basic', category: 'Accounting Basics', text: 'What is the double-entry principle, and why does every transaction affect at least two accounts?', hint: 'Every debit has an equal and corresponding credit, keeping the accounting equation (A = L + E) permanently balanced.' },
+      { id: 'q3', level: 'Basic', category: 'Accounting Basics', text: 'What is the purpose of a Trial Balance, and what types of errors does it fail to reveal?', hint: 'Checks arithmetical accuracy of ledger postings. Misses errors of omission, commission, principle, compensating errors, and duplicates.' },
+      { id: 'q4', level: 'Basic', category: 'Accounting Basics', text: 'Differentiate between a Journal and a Ledger.', hint: 'Journal is the book of original entry (chronological). Ledger is the book of secondary entry grouped account-wise to derive balances.' },
+      { id: 'q5', level: 'Basic', category: 'Accounting Basics', text: 'Classify Assets, Liabilities, Equity, Income, and Expenses and state their normal balances.', hint: 'Assets & Expenses = Debit normal balance. Liabilities, Equity & Income = Credit normal balance.' },
+      { id: 'q6', level: 'Basic', category: 'Accounting Basics', text: 'Explain the difference between Cash Basis and Accrual Basis of accounting.', hint: 'Cash records when money moves. Accrual records when earned or incurred regardless of cash timing, giving true profitability.' },
+      { id: 'q7', level: 'Basic', category: 'Accounting Basics', text: 'Distinguish between Capital Expenditure (CapEx) and Revenue Expenditure (OpEx) with examples.', hint: 'CapEx creates long-term benefit (>1 yr, Balance Sheet & depreciated, e.g., machinery). OpEx is recurring (P&L, e.g., rent, salaries).' },
+      { id: 'q8', level: 'Basic', category: 'Accounting Basics', text: 'What is a Contra Entry? Give two examples.', hint: 'Affects both Cash and Bank accounts on opposite sides of the cash book (e.g., cash deposited into bank, cash withdrawn for office use).' },
+      { id: 'q9', level: 'Basic', category: 'Cash Management', text: 'What is Petty Cash and how does the Imprest System work?', hint: 'Small cash float for minor day-to-day expenses. Under Imprest, the spent amount is reimbursed periodically to restore the exact fixed float.' },
+      { id: 'q10', level: 'Basic', category: 'Source Documents', text: 'Explain the purpose of an Invoice, Receipt, Voucher, and Credit/Debit Memo.', hint: 'Invoice requests payment; Receipt confirms payment; Voucher authorizes/records entry; Memo adjusts an issued invoice.' },
+      { id: 'q11', level: 'Basic', category: 'Source Documents', text: 'What is the difference between a Debit Note and a Credit Note?', hint: 'Debit Note is issued by buyer for purchase returns/overcharges. Credit Note is issued by seller for sales returns/discounts/overcharges.' },
+      { id: 'q12', level: 'Basic', category: 'Working Capital', text: 'Differentiate between Accounts Receivable (AR) and Accounts Payable (AP).', hint: 'AR = amounts owed by customers (Current Asset). AP = amounts owed to suppliers (Current Liability).' },
+      { id: 'q13', level: 'Basic', category: 'Accounting Basics', text: 'What is a Chart of Accounts (CoA) and why should it be well-structured?', hint: 'Structured index of all GL accounts grouped by type (Assets, Liabilities, Equity, Income, Expenses). Enables clean reporting and consistency.' },
+      { id: 'q14', level: 'Basic', category: 'Accounting Principles', text: 'Explain the Matching Principle with an example.', hint: 'Expenses must be recognized in the same period as the revenues they help generate (e.g., matching COGS or sales commissions to sales).' },
+      { id: 'q15', level: 'Basic', category: 'Accounting Principles', text: 'What is the Going Concern concept?', hint: 'Assumes a business will continue operating for the foreseeable future, justifying historical cost and depreciation rather than liquidation value.' },
+      { id: 'q16', level: 'Basic', category: 'Accounting Principles', text: 'Explain Conservatism (Prudence) in accounting.', hint: 'Anticipate no future profits but provide for all known possible losses/risks (e.g., valuing stock at lower of cost or NRV).' },
+      { id: 'q17', level: 'Basic', category: 'Financial Statements', text: 'What is the difference between Gross Profit and Net Profit?', hint: 'Gross Profit = Sales − COGS (core trading efficiency). Net Profit = Gross Profit − all operating/interest/tax expenses + other income.' },
+      { id: 'q18', level: 'Basic', category: 'Working Capital', text: 'What is Working Capital and how is it calculated?', hint: 'Working Capital = Current Assets − Current Liabilities. Measures short-term liquidity to fund daily operations.' },
+      { id: 'q19', level: 'Basic', category: 'Inventory', text: 'How do Opening Stock and Closing Stock affect Cost of Goods Sold (COGS)?', hint: 'COGS = Opening Stock + Net Purchases − Closing Stock. Higher closing stock reduces COGS and increases reported Gross Profit.' },
+      { id: 'q20', level: 'Basic', category: 'Financial Statements', text: 'Differentiate between Fixed (Non-Current) Assets and Current Assets with examples.', hint: 'Fixed assets serve >12 months (machinery, land, vehicles). Current assets convert to cash within 12 months (cash, AR, inventory).' },
+      { id: 'q21', level: 'Basic', category: 'Accounting Basics', text: 'What is a Suspense Account and when is it used?', hint: 'Temporary account used to balance a mismatched Trial Balance until errors are identified, or to park unidentified receipts temporarily.' },
+      { id: 'q22', level: 'Basic', category: 'Adjusting Entries', text: 'Explain the difference between Accrued Expenses and Prepaid Expenses.', hint: 'Accrued = incurred but not yet paid (Liability). Prepaid = paid in advance for future benefit (Current Asset).' },
+      { id: 'q23', level: 'Basic', category: 'Adjusting Entries', text: 'What is Unearned (Deferred) Revenue and where does it appear?', hint: 'Cash received before delivering goods/services. Recorded as a Current Liability until performance obligation is satisfied.' },
+      { id: 'q24', level: 'Basic', category: 'Accounting Basics', text: 'State the Accounting Equation and explain how a credit purchase of machinery affects it.', hint: 'Assets = Liabilities + Equity. Credit purchase increases Assets (Machinery) and increases Liabilities (Vendor Payable) equally.' },
+      { id: 'q25', level: 'Basic', category: 'Accounting Basics', text: 'What is a Fiscal / Financial Year and why do companies close books annually?', hint: '12-month reporting period (e.g., Apr–Mar in India, Jan–Dec in UAE). Allows consistent comparison, statutory tax filing, and audits.' },
+
+      // === INTERMEDIATE (Q26–Q50) ===
+      { id: 'q26', level: 'Intermediate', category: 'Bank Reconciliation', text: 'What is a Bank Reconciliation Statement (BRS) and what causes timing differences?', hint: 'Reconciles Cash Book bank balance with Bank Statement. Timing causes: unpresented cheques, deposits in transit, bank charges, direct credits.' },
+      { id: 'q27', level: 'Intermediate', category: 'Bank Reconciliation', text: 'Explain the difference between Unpresented Cheques and Deposits in Transit in BRS.', hint: 'Unpresented cheques: issued & deducted in cash book but not cleared by bank (+ to cash book to reach passbook). Deposits in transit: banked in books but not yet credited by bank (−).' },
+      { id: 'q28', level: 'Intermediate', category: 'India GST', text: 'Explain the structure of India GST (CGST, SGST, IGST, UTGST).', hint: 'Intra-state: CGST + SGST (or UTGST in UTs). Inter-state & imports/exports: IGST.' },
+      { id: 'q29', level: 'Intermediate', category: 'India GST', text: 'How do Place of Supply rules determine intra-state vs inter-state GST?', hint: 'Compare supplier location with place of supply (delivery/consumption location). Same state = intra-state; different state = inter-state.' },
+      { id: 'q30', level: 'Intermediate', category: 'India GST', text: 'List the core conditions to claim Input Tax Credit (ITC) under India GST.', hint: 'Valid tax invoice, goods/services received, supplier filed GSTR-1 (visible in 2B), tax paid to government, recipient filed GSTR-3B, paid vendor within 180 days.' },
+      { id: 'q31', level: 'Intermediate', category: 'India GST', text: 'What is the Reverse Charge Mechanism (RCM) under GST? Give two examples.', hint: 'Recipient pays GST directly to government instead of supplier. Examples: GTA freight, legal services by advocates, import of services.' },
+      { id: 'q32', level: 'Intermediate', category: 'India GST', text: 'What are HSN and SAC codes in GST invoicing?', hint: 'HSN (Harmonized System of Nomenclature) classifies goods; SAC (Services Accounting Code) classifies services to determine correct tax rates.' },
+      { id: 'q33', level: 'Intermediate', category: 'India GST', text: 'Give an overview of E-Invoicing and E-Way Bill in India GST.', hint: 'E-Invoice generates IRN/QR on IRP portal for eligible B2B invoices. E-Way Bill is mandatory for moving goods exceeding threshold value (generally Rs. 50,000).' },
+      { id: 'q34', level: 'Intermediate', category: 'India GST', text: 'Why is GSTR-1 vs GSTR-3B reconciliation critical every month?', hint: 'GSTR-1 reports outward supplies; GSTR-3B pays summary tax. Mismatches trigger automated tax notices, interest, or blocked ITC for customers.' },
+      { id: 'q35', level: 'Intermediate', category: 'UAE VAT', text: 'Distinguish between Standard-Rated (5%), Zero-Rated (0%), and Exempt supplies under UAE VAT.', hint: 'Standard (5%): input VAT recoverable. Zero-Rated (0%): exports, qualifying education/healthcare — input recoverable. Exempt: residential rent, bare land — input NOT recoverable.' },
+      { id: 'q36', level: 'Intermediate', category: 'UAE VAT', text: 'List the mandatory fields required on a full UAE Tax Invoice and explain what a TRN is.', hint: '"Tax Invoice" title, supplier/buyer name, address & TRN (15-digit Tax Registration Number), invoice date/number, description, net amount, VAT rate/amount, gross total in AED.' },
+      { id: 'q37', level: 'Intermediate', category: 'UAE VAT', text: 'How does the Reverse Charge Mechanism work under UAE VAT and when is it filed?', hint: 'Importer/recipient reports both Output VAT and recoverable Input VAT in the same VAT 201 return (typically quarterly or monthly within 28 days of period end).' },
+      { id: 'q38', level: 'Intermediate', category: 'Tally Prime', text: 'Name the core voucher shortcut keys in Tally Prime (Contra, Payment, Receipt, Journal, Sales, Purchase).', hint: 'F4 Contra, F5 Payment, F6 Receipt, F7 Journal, F8 Sales, F9 Purchase.' },
+      { id: 'q39', level: 'Intermediate', category: 'Tally Prime', text: 'What are Cost Centers and Godowns in Tally Prime used for?', hint: 'Cost Centers track departmental/project-wise expenses & revenues. Godowns track physical stock across multiple warehouses or locations.' },
+      { id: 'q40', level: 'Intermediate', category: 'Tally Prime', text: 'How do you configure GST ledgers and perform Bank Reconciliation in Tally Prime?', hint: 'Enable GST in F11; create Duties & Taxes ledgers mapped to CGST/SGST/IGST. For BRS, open Banking > Bank Reconciliation and enter Bank Date.' },
+      { id: 'q41', level: 'Intermediate', category: 'Zoho Books', text: 'How do Recurring Invoices and the Client Portal work in Zoho Books?', hint: 'Recurring invoices automate periodic billing & reminders. Client Portal lets customers view quotes/invoices, make online payments, and download statements.' },
+      { id: 'q42', level: 'Intermediate', category: 'Zoho Books', text: 'How do Automated Bank Feeds and Transaction Rules save time in Zoho Books?', hint: 'Connects bank directly to pull statement lines. Rules auto-categorize recurring charges/deposits and match against recorded bills/invoices.' },
+      { id: 'q43', level: 'Intermediate', category: 'Zoho Books', text: 'How does Zoho Books support GST/VAT reporting and role-based user permissions?', hint: 'Auto-generates GSTR-1/3B or UAE VAT 201 summaries from tagged transactions; custom roles restrict access to banking, editing, or approvals.' },
+      { id: 'q44', level: 'Intermediate', category: 'Fixed Assets', text: 'Compare Straight-Line Method (SLM) and Written Down Value (WDV) depreciation.', hint: 'SLM charges equal amount annually on original cost. WDV charges a fixed % on declining net book value (higher charge in early years).' },
+      { id: 'q45', level: 'Intermediate', category: 'AR Management', text: 'Differentiate between Provision for Doubtful Debts and a Bad Debt Write-Off.', hint: 'Provision is an estimated future loss (Dr P&L / Cr Provision). Write-off removes a confirmed uncollectible debtor (Dr Provision or Bad Debt / Cr Debtor).' },
+      { id: 'q46', level: 'Intermediate', category: 'Inventory', text: 'Compare FIFO and Weighted Average inventory valuation methods.', hint: 'FIFO assumes oldest stock sells first (higher profit in inflation). Weighted Average smooths unit costs after every purchase.' },
+      { id: 'q47', level: 'Intermediate', category: 'AP / AR', text: 'What are AP and AR Aging Reports and how do you use them for follow-up?', hint: 'Buckets balances by overdue days (0–30, 31–60, 61–90, 90+). Prioritizes customer collection calls and critical vendor payments.' },
+      { id: 'q48', level: 'Intermediate', category: 'AP Management', text: 'Walk through the process of Vendor Statement Reconciliation.', hint: 'Compare supplier statement with AP ledger line by line; identify missing invoices, unapplied payments, credit notes, or duplicate postings.' },
+      { id: 'q49', level: 'Intermediate', category: 'India TDS', text: 'Explain the basic TDS deduction and government deposit workflow.', hint: 'Deduct tax at source on eligible payments (rent, professional fees, salary) at applicable section rates, book TDS Payable, deposit via challan by 7th of next month, file quarterly return.' },
+      { id: 'q50', level: 'Intermediate', category: 'Payroll', text: 'Explain the standard Payroll journal entry structure.', hint: 'Dr Gross Salary Expense (and Employer PF/ESI); Cr Employee Deductions (TDS, PF, Loans) and Cr Net Salary Payable / Bank.' },
+
+      // === ADVANCED (Q51–Q75) ===
+      { id: 'q51', level: 'Advanced', category: 'Month-End Close', text: 'Outline a Month-End Close checklist and practical ways to shorten close cycle time.', hint: 'Checklist: bank/AP/AR recs, accruals, depreciation, tax recs, variance review. Shorten via daily recs, automated templates, cutoff deadlines & ERP workflows.' },
+      { id: 'q52', level: 'Advanced', category: 'Budgeting', text: 'How would you handle a significant budget overrun and implement proactive cost controls?', hint: 'Run variance analysis to isolate root cause, separate one-off vs recurring spend, adjust forecast, tighten PO approvals, and add real-time budget alerts.' },
+      { id: 'q53', level: 'Advanced', category: 'FP&A', text: 'Explain Variance Analysis (price vs volume, favorable vs unfavorable).', hint: 'Price variance = (Actual Price − Budget Price) × Actual Qty. Volume variance = (Actual Qty − Budget Qty) × Budget Price. Favorable increases profit.' },
+      { id: 'q54', level: 'Advanced', category: 'Cash Flow', text: 'Explain the Cash Flow Statement sections and Indirect vs Direct method.', hint: 'Sections: Operating, Investing, Financing. Direct lists cash receipts/payments; Indirect starts with Net Profit and adjusts non-cash items & working capital changes.' },
+      { id: 'q55', level: 'Advanced', category: 'Financial Ratios', text: 'Compare Current Ratio and Quick (Acid-Test) Ratio.', hint: 'Current = CA / CL. Quick = (CA − Inventory − Prepaids) / CL. Quick removes slower-moving stock for stricter short-term liquidity check.' },
+      { id: 'q56', level: 'Advanced', category: 'Financial Ratios', text: 'Define Gross Margin, Net Margin, ROE, and ROA and what each reveals.', hint: 'GM: direct product profitability. NM: bottom-line efficiency. ROE (Net Income/Equity): return to owners. ROA (Net Income/Assets): asset efficiency.' },
+      { id: 'q57', level: 'Advanced', category: 'Financial Ratios', text: 'Interpret Debt-to-Equity and Interest Coverage ratios.', hint: 'D/E measures financial leverage & solvency risk. Interest Coverage (EBIT / Interest Expense) shows comfort level in servicing debt.' },
+      { id: 'q58', level: 'Advanced', category: 'Working Capital', text: 'Explain the Cash Conversion Cycle (DSO, DPO, DIO).', hint: 'CCC = DIO + DSO − DPO. Lower CCC means cash is tied up for fewer days in operations.' },
+      { id: 'q59', level: 'Advanced', category: 'Audit & Compliance', text: 'How do revenue recognition timing and cutoff errors distort financial statements?', hint: 'Booking next-period sales early inflates current revenue, profit, and AR; delaying invoices understates performance and violates matching.' },
+      { id: 'q60', level: 'Advanced', category: 'Tax Accounting', text: 'Explain Deferred Tax Assets and Liabilities in simple terms.', hint: 'Arise from temporary timing differences between accounting profit and taxable profit (e.g., SLM vs tax depreciation rates).' },
+      { id: 'q61', level: 'Advanced', category: 'Internal Controls', text: 'What is Segregation of Duties (SoD) and give an AP example?', hint: 'Splitting authorization, custody, and recording among different people (e.g., one creates vendor, one approves PO, another releases payment) to prevent fraud.' },
+      { id: 'q62', level: 'Advanced', category: 'Internal Controls', text: 'What red flags indicate duplicate payments or invoice fraud?', hint: 'Round-dollar amounts, sequential vendor invoice numbers, vendor address matching employee, split POs below approval limit, sudden bank detail changes.' },
+      { id: 'q63', level: 'Advanced', category: 'Consolidation', text: 'Give an overview of inter-company transactions and why they must be eliminated on consolidation.', hint: 'Sales, loans, or dividends between parent & subsidiary must be eliminated so consolidated statements avoid double-counting revenue and balances.' },
+      { id: 'q64', level: 'Advanced', category: 'Audit Readiness', text: 'How do you prepare Lead Schedules and documentation for an external audit?', hint: 'Tie every Balance Sheet/P&L line to a trial balance lead schedule, attach reconciliations, third-party confirmations, signed contracts, and sample invoices.' },
+      { id: 'q65', level: 'Advanced', category: 'Multi-Currency', text: 'Differentiate between Realized and Unrealized FX gains/losses.', hint: 'Realized occurs when a foreign invoice is actually settled in cash. Unrealized occurs on revaluing open foreign balances at period-end closing rate.' },
+      { id: 'q66', level: 'Advanced', category: 'India GST', text: 'Mention key Blocked Credits under GST Section 17(5) and how you handle GSTR-2B mismatches.', hint: 'Blocked: personal use, motor vehicles (<13 seats unless specified), food/beverages, club memberships. For 2B mismatch: hold ITC, follow up with vendor to amend GSTR-1.' },
+      { id: 'q67', level: 'Advanced', category: 'UAE VAT', text: 'How does Input Tax Apportionment work for mixed (taxable + exempt) supplies under UAE VAT?', hint: 'Directly attributable input VAT is claimed or disallowed 100%. Shared overhead input VAT is apportioned using Taxable / (Taxable + Exempt) ratio.' },
+      { id: 'q68', level: 'Advanced', category: 'Corporate Finance', text: 'What factors do you compare in a Lease vs Buy decision?', hint: 'Compare total NPV of cash outflows, upfront capital impact, tax shield on depreciation/interest vs lease rent, maintenance, and obsolescence risk.' },
+      { id: 'q69', level: 'Advanced', category: 'Systems & ERP', text: 'How do you validate opening balances during an accounting software or ERP migration?', hint: 'Freeze cutover trial balance, map Chart of Accounts, upload item/party-wise open bills, reconcile total control accounts & bank balances back to legacy system.' },
+      { id: 'q70', level: 'Advanced', category: 'FP&A', text: 'Explain Break-Even Point and Cost-Volume-Profit (CVP) analysis.', hint: 'Break-even Units = Fixed Costs / (Selling Price − Variable Cost per unit). Shows minimum sales volume required to cover all costs.' },
+      { id: 'q71', level: 'Advanced', category: 'Reporting', text: 'What should a strong monthly MIS reporting pack contain for leadership?', hint: 'Executive summary, P&L vs Budget & prior year, cash flow runway, AR/AP aging highlights, key KPIs/margins, top variances & action items.' },
+      { id: 'q72', level: 'Advanced', category: 'Budgeting', text: 'Compare Rolling Forecasts with Static Annual Budgets.', hint: 'Static budget stays fixed for the full year. Rolling forecast continuously updates (e.g., next 12 months) each quarter to reflect real market shifts.' },
+      { id: 'q73', level: 'Advanced', category: 'Management', text: 'Which KPIs would you set for an accounting operations team?', hint: 'Days to close, % invoices paid on time, DSO, bank rec completion SLA, % zero-error tax filings, and duplicate payment rate.' },
+      { id: 'q74', level: 'Advanced', category: 'Compliance', text: 'How do you manage a Statutory Compliance Calendar effectively?', hint: 'Central tracker covering GST/VAT, TDS, PF/ESI, audit, and corporate filings with owner, due date, 7-day reminders, and proof-of-filing links.' },
+      { id: 'q75', level: 'Advanced', category: 'Controls', text: 'Why is reconciling Balance Sheet control accounts (AR, AP, Tax, Inventory) mandatory every month?', hint: 'Ensures GL balances match sub-ledgers and physical/external statements, catching mispostings and manual journals directly to control accounts.' },
+
+      // === PRACTICAL (Q76–Q100) ===
+      { id: 'q76', level: 'Practical', category: 'GST Journal Entry', text: 'Pass the journal entry for a credit sale of Rs. 1,00,000 + 18% intra-state GST.', hint: 'Dr Customer A/c Rs. 1,18,000 | Cr Sales A/c Rs. 1,00,000 | Cr Output CGST (9%) Rs. 9,000 | Cr Output SGST (9%) Rs. 9,000.' },
+      { id: 'q77', level: 'Practical', category: 'UAE VAT Entry', text: 'Pass the journal entry for a credit purchase of AED 10,000 + 5% UAE VAT.', hint: 'Dr Purchases / Expense A/c AED 10,000 | Dr Input VAT Receivable AED 500 | Cr Supplier Payable AED 10,500.' },
+      { id: 'q78', level: 'Practical', category: 'Adjusting Entry', text: 'Pass the month-end adjusting entry for accrued office rent of Rs. 25,000.', hint: 'Dr Rent Expense A/c Rs. 25,000 | Cr Accrued Rent Payable A/c Rs. 25,000.' },
+      { id: 'q79', level: 'Practical', category: 'Adjusting Entry', text: 'Insurance of Rs. 12,000 is paid upfront for 12 months. Show the initial entry and the monthly amortization entry.', hint: 'Initial: Dr Prepaid Insurance Rs. 12,000 / Cr Bank Rs. 12,000. Monthly: Dr Insurance Expense Rs. 1,000 / Cr Prepaid Insurance Rs. 1,000.' },
+      { id: 'q80', level: 'Practical', category: 'Depreciation', text: 'Calculate annual SLM depreciation and pass the entry: Asset cost Rs. 5,00,000, salvage value Rs. 50,000, useful life 5 years.', hint: '(5,00,000 − 50,000) / 5 = Rs. 90,000/year. Entry: Dr Depreciation Expense Rs. 90,000 / Cr Accumulated Depreciation Rs. 90,000.' },
+      { id: 'q81', level: 'Practical', category: 'Depreciation', text: 'Calculate WDV depreciation for Year 1 and Year 2 on a machine costing Rs. 2,00,000 at 20% per annum.', hint: 'Year 1: 20% of 2,00,000 = Rs. 40,000 (WDV = Rs. 1,60,000). Year 2: 20% of 1,60,000 = Rs. 32,000 (WDV = Rs. 1,28,000).' },
+      { id: 'q82', level: 'Practical', category: 'Bad Debts', text: 'Write off a confirmed bad debt of Rs. 8,000 when a Provision for Doubtful Debts already exists.', hint: 'Dr Provision for Doubtful Debts Rs. 8,000 | Cr Customer / Accounts Receivable Rs. 8,000.' },
+      { id: 'q83', level: 'Practical', category: 'Payroll & TDS', text: 'Record monthly salary of Rs. 80,000 with Rs. 6,000 TDS deducted.', hint: 'Dr Salary Expense Rs. 80,000 | Cr TDS Payable Rs. 6,000 | Cr Salary Payable / Bank Rs. 74,000.' },
+      { id: 'q84', level: 'Practical', category: 'Revenue Entry', text: 'A customer pays an advance of Rs. 50,000 before service delivery. Show the receipt entry and the entry upon service completion.', hint: 'On receipt: Dr Bank Rs. 50,000 / Cr Unearned Revenue (Customer Advance) Rs. 50,000. On delivery: Dr Unearned Revenue Rs. 50,000 / Cr Service Revenue Rs. 50,000.' },
+      { id: 'q85', level: 'Practical', category: 'BRS Calculation', text: 'Cash book shows Rs. 42,000. Unpresented cheques are Rs. 9,000, bank charges Rs. 500, and deposit in transit Rs. 6,000. Calculate the bank passbook balance.', hint: '42,000 + 9,000 − 500 − 6,000 = Rs. 44,500 passbook balance.' },
+      { id: 'q86', level: 'Practical', category: 'Bank Entry', text: 'A customer cheque of Rs. 15,000 previously deposited is dishonored. Pass the reversal entry.', hint: 'Dr Customer A/c Rs. 15,000 | Cr Bank A/c Rs. 15,000 (also debit customer if bank levies return charges).' },
+      { id: 'q87', level: 'Practical', category: 'Tally Prime', text: 'Identify the exact Tally Prime voucher (F4–F9 / Ctrl+F6) for: (a) cash deposit, (b) credit purchase, (c) credit note, (d) supplier payment, (e) customer receipt, (f) depreciation.', hint: '(a) Contra F4, (b) Purchase F9, (c) Credit Note Alt+F6, (d) Payment F5, (e) Receipt F6, (f) Journal F7.' },
+      { id: 'q88', level: 'Practical', category: 'GST Set-Off', text: 'You have IGST credit of Rs. 18,000 and liabilities of IGST Rs. 10,000, CGST Rs. 6,000, and SGST Rs. 6,000. Show the set-off order and remaining payable.', hint: 'First exhaust IGST credit against IGST (10,000) -> leaves Rs. 8,000. Apply remaining against CGST (6,000) & SGST (2,000) [or any order after IGST]. Cash payable: SGST Rs. 4,000.' },
+      { id: 'q89', level: 'Practical', category: 'UAE VAT Calc', text: 'Calculate Net VAT Payable: Output VAT is AED 15,000, recoverable Input VAT is AED 9,500, and non-recoverable Input VAT is AED 1,200.', hint: 'Net VAT Payable = 15,000 − 9,500 = AED 5,500 (AED 1,200 non-recoverable VAT is expensed, NOT deducted).' },
+      { id: 'q90', level: 'Practical', category: 'Error Detection', text: 'Your Trial Balance is out by Rs. 9,000. How do you quickly check for a transposition error?', hint: '9,000 is divisible by 9 — classic sign of transposed digits (e.g., typing 14,500 instead of 23,500 or 54,000 vs 45,000). Check entries with difference equal to Rs. 9,000 or Rs. 4,500 (wrong side).' },
+      { id: 'q91', level: 'Practical', category: 'Zoho Books', text: 'How do you fix a duplicate transaction pulled into the Zoho Books bank feed?', hint: 'Do NOT categorize it again. Select the duplicate line in Banking feed and either "Match" it to the existing booked transaction or "Exclude" the duplicate statement line.' },
+      { id: 'q92', level: 'Practical', category: 'Break-Even', text: 'Calculate break-even units: Fixed Cost Rs. 1,20,000, Selling Price Rs. 500/unit, Variable Cost Rs. 300/unit.', hint: 'Contribution margin = 500 − 300 = Rs. 200/unit. Break-even = 1,20,000 / 200 = 600 units (Rs. 3,00,000 sales).' },
+      { id: 'q93', level: 'Practical', category: 'Margin Analysis', text: 'Sales grew 20% this quarter, but Gross Margin dropped from 40% to 31%. How would you investigate and explain it?', hint: 'Check purchase price inflation, higher customer discounting, unfavorable product mix shift (selling more low-margin items), freight spikes, or stock shrinkage/valuation error.' },
+      { id: 'q94', level: 'Practical', category: 'Cash Priority', text: 'Available cash covers only 60% of overdue vendor bills. How do you decide whom to pay first?', hint: 'Prioritize statutory/tax dues, payroll, critical operational suppliers preventing shutdown, vendors offering early-pay discounts, and key relationships; negotiate staggered plans with others.' },
+      { id: 'q95', level: 'Practical', category: 'Month-End Cutoff', text: 'A supplier invoice for last month\'s services arrives 4 days after month-end cutoff (books still open). What do you do?', hint: 'Accrue it in last month\'s period (Dr Expense / Cr Accrued Expenses Payable) so expenses match the period incurred; reverse on Day 1 of new month when booking the bill.' },
+      { id: 'q96', level: 'Practical', category: '3-Way Match', text: 'PO is 100 units @ Rs. 50. GRN shows 95 units received. Vendor Invoice bills 100 units @ Rs. 52. Identify the exceptions and next steps.', hint: 'Quantity variance: billed 5 extra units not received. Price variance: Rs. 2/unit higher than PO. Hold payment, request credit note or revised invoice for 95 units @ Rs. 50.' },
+      { id: 'q97', level: 'Practical', category: 'GST Correction', text: 'You mistakenly invoiced a customer at 18% GST instead of 12% GST on Rs. 50,000. How do you correct it?', hint: 'Issue a GST Credit Note for the excess 6% tax (Rs. 3,000 + CGST/SGST split), adjust in GSTR-1/GSTR-3B, and refund or adjust the Rs. 3,000 against customer ledger.' },
+      { id: 'q98', level: 'Practical', category: 'Petty Cash', text: 'A physical petty cash count is short by Rs. 450 compared to vouchers and float balance. What steps do you take?', hint: 'Recount cash & verify all vouchers, check unrecorded small spends, document discrepancy report with custodian signature, book Dr Cash Short/Over Rs. 450 / Cr Petty Cash, and review custody controls.' },
+      { id: 'q99', level: 'Practical', category: 'Cash Flow Analysis', text: 'A company reports Net Profit of Rs. 10 lakh, yet its bank balance dropped by Rs. 3 lakh. Explain the possible causes.', hint: 'Accrual vs cash: spike in unpaid AR, heavy inventory buildup, loan principal repayments, CapEx equipment purchase, tax payments, or owner drawings.' },
+      { id: 'q100', level: 'Practical', category: 'Inventory Calc', text: 'On rising purchase prices (10 units @ Rs. 100, then 10 units @ Rs. 120), you sell 10 units. Calculate COGS under FIFO vs Weighted Average.', hint: 'FIFO COGS = 10 × 100 = Rs. 1,000 (Closing Stock = Rs. 1,200). Weighted Avg cost = Rs. 110/unit, so COGS = 10 × 110 = Rs. 1,100 (Closing Stock = Rs. 1,100).' }
+    ];
+
+    const LEVELS = ['All', 'Basic', 'Intermediate', 'Advanced', 'Practical'];
+    const RATING_LABELS = { 1: 'Poor', 2: 'Basic', 3: 'Satisfactory', 4: 'Strong', 5: 'Excellent' };
+    const CUSTOM_CONFIG_KEY = 'icatt_firebase_config';
+    const LOCAL_SESSIONS_KEY = 'icatt_unified_sessions_v1';
+
+    // App State
+    let fbApp = null;
+    let db = null;
+    let auth = null;
+    let user = null;
+    let useCloud = false;
+    let appId = typeof __app_id !== 'undefined' ? __app_id : null;
+    let sessionUnsub = null;
+    let listUnsub = null;
+    let bc = null;
+
+    let currentSessionId = null;
+    let currentSession = null;
+    let allSessions = [];
+
+    let statusFilter = 'all';   // 'all' | 'unasked' | 'asked' | 'pending'
+    let levelFilter = 'All';
+    let hideAsked = false;
+    let viewMode = 'card';      // 'card' | 'list'
+    let navOpen = true;
+    let openHints = new Set();
+    let debounceTimers = {};
+    let glowQueue = new Set();
+    let undoTimer = null;
+
+    // Helpers
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+    function todayISO() { return new Date().toISOString().split('T')[0]; }
+    function genSessionCode() { return 'INT-' + Math.floor(1000 + Math.random() * 9000); }
+    function getHashSession() {
+      const m = (window.location.hash || '').match(/session=([A-Za-z0-9_-]+)/);
+      return m ? m[1].toUpperCase() : null;
+    }
+    function setHashSession(id) {
+      history.replaceState(null, '', `#session=${encodeURIComponent(id)}`);
+    }
+
+    function createBlankSession(id) {
+      return {
+        id: id || genSessionCode(),
+        studentName: '',
+        interviewDate: todayISO(),
+        track: '',
+        finalNotes: '',
+        questions: DEFAULT_QUESTIONS.map(q => ({ ...q })),
+        responses: {}, // { q1: { asked: true, rating: 4, note: '...', updatedAt: ts } }
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        lastEvent: null
+      };
+    }
+
+    // Toast Notification (with optional Undo action)
+    function showToast(message, tone = 'info', undoAction = null) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const palette = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        emerald: 'bg-emerald-700 text-white border-emerald-600',
+        amber: 'bg-amber-600 text-white border-amber-500',
+        red: 'bg-red-700 text-white border-red-600'
+      };
+      el.className = `toast-item pointer-events-auto flex items-center justify-between gap-2.5 px-4 py-2.5 rounded-xl border shadow-lg text-xs font-semibold ${palette[tone] || palette.info}`;
+      const textSpan = document.createElement('span');
+      textSpan.className = 'flex items-center gap-2';
+      textSpan.innerHTML = `<span class="w-2 h-2 rounded-full bg-white/80 shrink-0"></span><span>${escapeHtml(message)}</span>`;
+      el.appendChild(textSpan);
+
+      if (undoAction) {
+        const btn = document.createElement('button');
+        btn.textContent = 'Undo';
+        btn.className = 'px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold transition shrink-0';
+        btn.onclick = () => {
+          undoAction();
+          el.remove();
+        };
+        el.appendChild(btn);
+      }
+
+      container.appendChild(el);
+      const duration = undoAction ? 5000 : 3200;
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, duration);
+    }
+
+    function updateSyncPill(isCloud) {
+      const btn = document.getElementById('sync-status-btn');
+      const text = document.getElementById('sync-status-text');
+      if (isCloud) {
+        btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer';
+        btn.querySelector('span').className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+        text.textContent = 'Live Cloud Sync';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer';
+        btn.querySelector('span').className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+        text.textContent = 'Same-Browser Sync';
+      }
+    }
+
+    function updateLastSyncText(ts) {
+      const el = document.getElementById('last-sync-text');
+      const t = ts ? new Date(ts) : new Date();
+      el.textContent = `Synced ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })} • Click any star or "Mark Asked" to highlight green live`;
+    }
+
+    // Firestore path helper (supports Canvas artifacts path or standalone interviews path)
+    function interviewsColRef() {
+      if (appId) return collection(db, 'artifacts', appId, 'public', 'data', 'interviews');
+      return collection(db, 'interviews');
+    }
+    function interviewDocRef(id) {
+      if (appId) return doc(db, 'artifacts', appId, 'public', 'data', 'interviews', id);
+      return doc(db, 'interviews', id);
+    }
+
+    // Local Storage fallback helpers
+    function localGetAll() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_SESSIONS_KEY) || '{}'); } catch { return {}; }
+    }
+    function localSaveAll(map) {
+      try { localStorage.setItem(LOCAL_SESSIONS_KEY, JSON.stringify(map)); } catch {}
+    }
+    function refreshLocalList() {
+      const map = localGetAll();
+      allSessions = Object.values(map).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      document.getElementById('candidates-count-badge').textContent = String(allSessions.length || 1);
+      if (!document.getElementById('modal-candidates').classList.contains('hidden')) renderCandidatesTable();
+    }
+
+    // Resolve Firebase Config (Injected Canvas config OR User-pasted config in localStorage)
+    function resolveFirebaseConfig() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const parsed = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (parsed && parsed.apiKey) return parsed;
+        }
+      } catch {}
+      try {
+        const saved = localStorage.getItem(CUSTOM_CONFIG_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.apiKey) return parsed;
+        }
+      } catch {}
+      return null;
+    }
+
+    // Initialize Firebase (Auth-First) or Graceful Same-Browser Fallback
+    async function initBackend() {
+      if (sessionUnsub) { sessionUnsub(); sessionUnsub = null; }
+      if (listUnsub) { listUnsub(); listUnsub = null; }
+      if (fbApp) {
+        try { await deleteApp(fbApp); } catch {}
+        fbApp = null; db = null; auth = null; user = null;
+      }
+      useCloud = false;
+
+      const cfg = resolveFirebaseConfig();
+      if (cfg) {
+        try {
+          fbApp = getApps().length ? getApps()[0] : initializeApp(cfg);
+          auth = getAuth(fbApp);
+          db = getFirestore(fbApp);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          user = auth.currentUser;
+          if (user) {
+            useCloud = true;
+            updateSyncPill(true);
+            startCloudListListener();
+            return true;
+          }
+        } catch (err) {
+          console.warn('Firebase init failed, using Same-Browser Sync:', err);
+          showToast('Cloud config failed — using Same-Browser Sync', 'amber');
+        }
+      }
+
+      updateSyncPill(false);
+      refreshLocalList();
+      return false;
+    }
+
+    function startCloudListListener() {
+      if (!user) return;
+      listUnsub = onSnapshot(interviewsColRef(), (snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        allSessions = list;
+        document.getElementById('candidates-count-badge').textContent = String(allSessions.length || 1);
+        if (!document.getElementById('modal-candidates').classList.contains('hidden')) renderCandidatesTable();
+      }, (err) => {
+        console.error('Candidates list sync error:', err);
+      });
+    }
+
+    function setupBroadcastChannel(sessionId) {
+      if (bc) { try { bc.close(); } catch {} }
+      if ('BroadcastChannel' in window) {
+        bc = new BroadcastChannel('interview_dashboard_' + sessionId);
+        bc.onmessage = (e) => {
+          if (e.data && e.data.session && e.data.session.id === currentSessionId) {
+            applyIncomingSession(e.data.session, true);
+          }
+        };
+      }
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === LOCAL_SESSIONS_KEY) {
+        refreshLocalList();
+        const map = localGetAll();
+        if (currentSessionId && map[currentSessionId]) {
+          applyIncomingSession(map[currentSessionId], true);
+        }
+      }
+    });
+
+    async function loadSession(id, createIfMissing = true) {
+      const cleanId = String(id).trim().toUpperCase();
+      currentSessionId = cleanId;
+      setHashSession(cleanId);
+      document.getElementById('header-session-code').textContent = cleanId;
+      document.getElementById('print-session-code').textContent = cleanId;
+      document.getElementById('print-generated-date').textContent = new Date().toLocaleDateString();
+
+      setupBroadcastChannel(cleanId);
+
+      if (useCloud && user) {
+        if (sessionUnsub) sessionUnsub();
+        sessionUnsub = onSnapshot(interviewDocRef(cleanId), async (snap) => {
+          if (snap.exists()) {
+            applyIncomingSession({ id: snap.id, ...snap.data() }, true);
+          } else if (createIfMissing) {
+            const fresh = createBlankSession(cleanId);
+            await setDoc(interviewDocRef(cleanId), fresh);
+            applyIncomingSession(fresh, false);
+          }
+        }, (err) => {
+          console.error('Session snapshot error:', err);
+          showToast('Live sync interrupted. Retrying…', 'amber');
+        });
+      } else {
+        const map = localGetAll();
+        if (map[cleanId]) {
+          applyIncomingSession(map[cleanId], false);
+        } else if (createIfMissing) {
+          const fresh = createBlankSession(cleanId);
+          map[cleanId] = fresh;
+          localSaveAll(map);
+          refreshLocalList();
+          applyIncomingSession(fresh, false);
+        }
+      }
+    }
+
+    // Track per-client tab ID so we only toast/glow remote updates
+    const clientTabId = Math.random().toString(36).slice(2, 10);
+
+    function applyIncomingSession(incoming, isRemote) {
+      const prev = currentSession;
+      currentSession = incoming;
+      updateLastSyncText(incoming.updatedAt);
+
+      if (isRemote && prev && incoming.lastEvent && (!prev.lastEvent || incoming.lastEvent.at !== prev.lastEvent.at)) {
+        if (incoming.lastEvent.sender !== clientTabId) {
+          if (incoming.lastEvent.qId) glowQueue.add(incoming.lastEvent.qId);
+          if (incoming.lastEvent.text) showToast(incoming.lastEvent.text, incoming.lastEvent.tone || 'emerald');
+        }
+      }
+
+      syncInputsSafely(incoming);
+      renderAll();
+    }
+
+    // Dot-notation patch so simultaneous updates to different questions never overwrite
+    async function patchSession(patch, eventText = null, qId = null, tone = 'emerald') {
+      if (!currentSession || !currentSessionId) return;
+      const now = Date.now();
+      const eventObj = eventText ? { text: eventText, qId, tone, sender: clientTabId, at: now } : null;
+
+      const setDot = (obj, path, val) => {
+        const keys = path.split('.');
+        let cur = obj;
+        for (let i = 0; i < keys.length - 1; i++) {
+          if (!cur[keys[i]] || typeof cur[keys[i]] !== 'object') cur[keys[i]] = {};
+          cur = cur[keys[i]];
+        }
+        cur[keys[keys.length - 1]] = val;
+      };
+
+      const fsPatch = { updatedAt: now };
+      Object.entries(patch).forEach(([k, v]) => {
+        fsPatch[k] = v;
+        setDot(currentSession, k, v);
+      });
+      currentSession.updatedAt = now;
+      if (eventObj) {
+        fsPatch.lastEvent = eventObj;
+        currentSession.lastEvent = eventObj;
+      }
+
+      updateLastSyncText(now);
+
+      if (useCloud && user) {
+        try {
+          await updateDoc(interviewDocRef(currentSessionId), fsPatch);
+        } catch {
+          try { await setDoc(interviewDocRef(currentSessionId), currentSession); } catch (e) { console.error(e); }
+        }
+      } else {
+        const map = localGetAll();
+        map[currentSessionId] = currentSession;
+        localSaveAll(map);
+        refreshLocalList();
+        if (bc) bc.postMessage({ session: currentSession });
+      }
+    }
+
+    // Never clobber cursor of currently focused input
+    function syncInputsSafely(s) {
+      const bind = (id, val) => {
+        const el = document.getElementById(id);
+        if (el && document.activeElement !== el && el.value !== (val || '')) {
+          el.value = val || '';
+        }
+      };
+      bind('input-student-name', s.studentName);
+      bind('input-interview-date', s.interviewDate || todayISO());
+      bind('input-track', s.track);
+      bind('input-final-notes', s.finalNotes);
+    }
+
+    // Stats Calculation (Unified)
+    function computeStats(s = currentSession) {
+      if (!s || !Array.isArray(s.questions)) {
+        return { total: 0, asked: 0, remaining: 0, pending: 0, scored: 0, sum: 0, avg: 0, byLevel: {} };
+      }
+      const resMap = s.responses || {};
+      const byLevel = {
+        Basic: { total: 0, asked: 0, scored: 0, sum: 0, avg: 0 },
+        Intermediate: { total: 0, asked: 0, scored: 0, sum: 0, avg: 0 },
+        Advanced: { total: 0, asked: 0, scored: 0, sum: 0, avg: 0 },
+        Practical: { total: 0, asked: 0, scored: 0, sum: 0, avg: 0 }
+      };
+      let asked = 0, scored = 0, sum = 0;
+
+      s.questions.forEach(q => {
+        if (!byLevel[q.level]) byLevel[q.level] = { total: 0, asked: 0, scored: 0, sum: 0, avg: 0 };
+        byLevel[q.level].total++;
+        const r = resMap[q.id];
+        const isAsked = !!(r && (r.asked || (typeof r.rating === 'number' && r.rating > 0)));
+        const rating = r && typeof r.rating === 'number' && r.rating > 0 ? r.rating : 0;
+        if (isAsked) {
+          asked++;
+          byLevel[q.level].asked++;
+        }
+        if (rating > 0) {
+          scored++;
+          sum += rating;
+          byLevel[q.level].scored++;
+          byLevel[q.level].sum += rating;
+        }
+      });
+
+      Object.values(byLevel).forEach(b => { b.avg = b.scored ? b.sum / b.scored : 0; });
+      const total = s.questions.length;
+      return {
+        total,
+        asked,
+        remaining: total - asked,
+        pending: asked - scored,
+        scored,
+        sum,
+        avg: scored ? sum / scored : 0,
+        byLevel
+      };
+    }
+
+    // Master Render
+    function renderAll() {
+      if (!currentSession) return;
+      renderKPIs();
+      renderNavigator();
+      renderStatusPills();
+      renderLevelTabs();
+      renderViewButtons();
+      renderQuestions();
+    }
+
+    function renderKPIs() {
+      const st = computeStats();
+      document.getElementById('kpi-asked-fraction').textContent = `${st.asked} / ${st.total}`;
+      const pct = st.total ? Math.round((st.asked / st.total) * 100) : 0;
+      document.getElementById('kpi-asked-bar').style.width = `${pct}%`;
+      document.getElementById('kpi-remaining').textContent = st.remaining;
+      document.getElementById('kpi-avg').textContent = st.avg.toFixed(1);
+      document.getElementById('kpi-total-marks').textContent = st.sum;
+      document.getElementById('kpi-max-marks').textContent = st.scored * 5;
+      document.getElementById('nav-total-count').textContent = st.total;
+
+      const colors = { Basic: 'bg-emerald-500', Intermediate: 'bg-blue-500', Advanced: 'bg-indigo-500', Practical: 'bg-amber-500' };
+      document.getElementById('category-breakdown').innerHTML = ['Basic', 'Intermediate', 'Advanced', 'Practical'].map(lvl => {
+        const b = st.byLevel[lvl] || { total: 0, asked: 0, avg: 0 };
+        const w = b.total ? Math.round((b.asked / b.total) * 100) : 0;
+        return `
+          <div class="bg-white rounded-lg border border-slate-200 px-2 py-1.5">
+            <div class="flex items-center justify-between text-[10px] font-bold">
+              <span class="text-slate-700">${lvl}</span>
+              <span class="text-amber-600">${b.avg.toFixed(1)}★</span>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+              <div class="h-full ${colors[lvl]} rounded-full transition-all duration-300" style="width:${w}%"></div>
+            </div>
+            <div class="text-[9px] text-slate-500 mt-0.5 font-medium">${b.asked}/${b.total} asked</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderNavigator() {
+      const grid = document.getElementById('navigator-grid');
+      const resMap = currentSession.responses || {};
+      grid.innerHTML = currentSession.questions.map((q, idx) => {
+        const r = resMap[q.id];
+        const isAsked = !!(r && (r.asked || (typeof r.rating === 'number' && r.rating > 0)));
+        const hasStars = !!(r && typeof r.rating === 'number' && r.rating > 0);
+        let cls = 'bg-white text-slate-700 border-slate-300 hover:border-emerald-500 hover:bg-emerald-50';
+        if (isAsked && hasStars) cls = 'bg-emerald-600 text-white border-emerald-700 font-bold shadow-2xs';
+        else if (isAsked && !hasStars) cls = 'bg-emerald-500 text-white border-emerald-600 ring-2 ring-amber-400 font-bold';
+        return `<button type="button" onclick="jumpToQuestion('${q.id}')" title="Q${idx + 1}: ${escapeHtml(q.level)} — ${escapeHtml(q.category)}${isAsked ? (hasStars ? ' (Asked • ' + r.rating + '★)' : ' (Asked • Pending Stars)') : ' (Unasked)'}"
+          class="h-7 rounded-md border text-[11px] font-semibold transition flex items-center justify-center relative ${cls}">${idx + 1}</button>`;
+      }).join('');
+    }
+
+    function renderStatusPills() {
+      const st = computeStats();
+      const items = [
+        { key: 'all', label: `All (${st.total})`, activeCls: 'bg-slate-900 text-white border-slate-900' },
+        { key: 'unasked', label: `Unasked (${st.remaining})`, activeCls: 'bg-slate-700 text-white border-slate-700' },
+        { key: 'asked', label: `Asked ✓ (${st.asked})`, activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+        { key: 'pending', label: `Pending Stars (${st.pending})`, activeCls: 'bg-amber-600 text-white border-amber-600' }
+      ];
+      document.getElementById('status-filter-pills').innerHTML = items.map(it => {
+        const active = statusFilter === it.key;
+        return `<button onclick="setStatusFilter('${it.key}')" class="px-3 py-1.5 rounded-full text-xs font-bold border transition ${active ? it.activeCls + ' shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${it.label}</button>`;
+      }).join('');
+    }
+
+    function renderLevelTabs() {
+      const st = computeStats();
+      document.getElementById('level-tabs').innerHTML = LEVELS.map(lvl => {
+        const active = levelFilter === lvl;
+        const count = lvl === 'All' ? st.total : (st.byLevel[lvl]?.total || 0);
+        return `<button onclick="setLevelFilter('${lvl}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition ${active ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+          <span>${lvl === 'All' ? 'All Levels' : lvl}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${count}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function renderViewButtons() {
+      const cBtn = document.getElementById('view-card-btn');
+      const lBtn = document.getElementById('view-list-btn');
+      if (viewMode === 'card') {
+        cBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition';
+        lBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        lBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs transition';
+        cBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    function buildStarsHtml(qId, rating, compact = false) {
+      const val = typeof rating === 'number' ? rating : 0;
+      const sz = compact ? 'w-5 h-5' : 'w-6 h-6';
+      return `
+        <div class="inline-flex items-center gap-0.5 star-group" data-qid="${qId}">
+          ${[1, 2, 3, 4, 5].map(n => {
+            const filled = n <= val;
+            return `<button type="button" onclick="setRating('${qId}', ${n})" onmouseenter="hoverStars(this, ${n})" onmouseleave="unhoverStars(this, ${val})"
+              title="${n}: ${RATING_LABELS[n]}"
+              class="star-btn p-0.5 focus:outline-none ${filled ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400'}"
+              data-star="${n}">
+              <svg class="${sz}" viewBox="0 0 24 24" fill="${filled ? '#f59e0b' : 'currentColor'}" stroke="${filled ? '#d97706' : 'none'}" stroke-width="1.2">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+              </svg>
+            </button>`;
+          }).join('')}
+        </div>`;
+    }
+
+    function renderQuestions() {
+      const container = document.getElementById('questions-container');
+      const search = (document.getElementById('search-input').value || '').trim().toLowerCase();
+      const resMap = currentSession.responses || {};
+
+      const levelColors = {
+        Basic: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        Intermediate: 'bg-blue-100 text-blue-800 border-blue-200',
+        Advanced: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        Practical: 'bg-amber-100 text-amber-800 border-amber-200'
+      };
+
+      const filtered = currentSession.questions.map((q, idx) => ({ q, num: idx + 1 })).filter(({ q, num }) => {
+        const r = resMap[q.id];
+        const isAsked = !!(r && (r.asked || (typeof r.rating === 'number' && r.rating > 0)));
+        const hasStars = !!(r && typeof r.rating === 'number' && r.rating > 0);
+        if (hideAsked && isAsked) return false;
+        if (statusFilter === 'unasked' && isAsked) return false;
+        if (statusFilter === 'asked' && !isAsked) return false;
+        if (statusFilter === 'pending' && !(isAsked && !hasStars)) return false;
+        if (levelFilter !== 'All' && q.level !== levelFilter) return false;
+        if (search) {
+          const hay = `q${num} ${q.level} ${q.category} ${q.text} ${q.hint || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center">
+          <p class="text-sm font-bold text-slate-700">No questions match your current filters.</p>
+          <p class="text-xs text-slate-400 mt-1">Try clearing search or unchecking "Hide Asked".</p>
+        </div>`;
+        return;
+      }
+
+      if (viewMode === 'list') {
+        container.className = 'space-y-2';
+        container.innerHTML = filtered.map(({ q, num }) => {
+          const r = resMap[q.id] || {};
+          const isAsked = !!(r.asked || (typeof r.rating === 'number' && r.rating > 0));
+          const rating = typeof r.rating === 'number' && r.rating > 0 ? r.rating : 0;
+          const glow = glowQueue.has(q.id);
+          if (glow) glowQueue.delete(q.id);
+
+          return `
+            <div id="qcard-${q.id}" class="list-row ${isAsked ? 'card-asked item-asked' : 'card-unasked item-unasked'} ${glow ? 'remote-glow' : ''} rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5 transition-all">
+              <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                <span class="inline-flex items-center justify-center min-w-[36px] h-7 rounded-lg ${isAsked ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'} text-xs font-extrabold shrink-0">Q${num}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${levelColors[q.level] || levelColors.Basic}">${escapeHtml(q.level)}</span>
+                    <span class="text-[11px] font-semibold text-slate-500">${escapeHtml(q.category)}</span>
+                    ${isAsked ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">✓ ASKED</span>` : ''}
+                    ${isAsked && !rating ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold">Pending Stars</span>` : ''}
+                  </div>
+                  <p class="text-xs sm:text-sm font-semibold text-slate-900 leading-snug">${escapeHtml(q.text)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                ${buildStarsHtml(q.id, rating, true)}
+                ${!isAsked
+                  ? `<button type="button" onclick="markAsked('${q.id}')" class="no-print px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shadow-2xs">Mark Asked</button>`
+                  : `<button type="button" onclick="resetQuestion('${q.id}')" title="Unmark / Reset" class="no-print px-2 py-1.5 rounded-lg bg-white hover:bg-red-50 text-slate-600 hover:text-red-600 border border-slate-300 text-[11px] font-semibold transition">Reset</button>`
+                }
+              </div>
+            </div>`;
+        }).join('');
+        return;
+      }
+
+      // Card View
+      container.className = 'space-y-3';
+      container.innerHTML = filtered.map(({ q, num }) => {
+        const r = resMap[q.id] || {};
+        const isAsked = !!(r.asked || (typeof r.rating === 'number' && r.rating > 0));
+        const rating = typeof r.rating === 'number' && r.rating > 0 ? r.rating : 0;
+        const noteVal = r.note || '';
+        const hintOpen = openHints.has(q.id);
+        const glow = glowQueue.has(q.id);
+        if (glow) glowQueue.delete(q.id);
+
+        return `
+          <article id="qcard-${q.id}" class="question-card ${isAsked ? 'card-asked item-asked' : 'card-unasked item-unasked'} ${glow ? 'remote-glow' : ''} rounded-2xl p-4 sm:p-5 shadow-xs hover:shadow-md transition-all">
+            <!-- Card Header -->
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-2.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center justify-center min-w-[38px] h-7 px-2 rounded-lg ${isAsked ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'} text-xs font-extrabold">Q${num}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${levelColors[q.level] || levelColors.Basic}">${escapeHtml(q.level)}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/80 text-slate-700 border border-slate-200">${escapeHtml(q.category)}</span>
+              </div>
+
+              <!-- Status Badges & Action Buttons -->
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${isAsked ? `<span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold tracking-wide shadow-2xs">✓ ASKED</span>` : ''}
+                ${isAsked && !rating ? `<span class="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold">Pending Stars</span>` : ''}
+                ${!isAsked
+                  ? `<button type="button" onclick="markAsked('${q.id}')" class="no-print px-3 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-2xs">Mark Asked</button>`
+                  : `<button type="button" onclick="resetQuestion('${q.id}')" title="Reset back to unasked" class="no-print inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white hover:bg-red-50 text-slate-600 hover:text-red-600 border border-slate-300 text-[11px] font-semibold transition">
+                      <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                      Reset
+                    </button>`
+                }
+                <button type="button" onclick="openQuestionModal('${q.id}')" title="Edit question" class="no-print p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-white/80 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536M9 11l6-6 3 3-6 6H9v-3z"/></svg>
+                </button>
+                <button type="button" onclick="confirmDeleteQuestion('${q.id}')" title="Delete question" class="no-print p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-white/80 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7h6m-7 0V5a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Question Text -->
+            <p class="text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed mb-3">${escapeHtml(q.text)}</p>
+
+            <!-- Collapsible Hint -->
+            ${q.hint ? `
+              <div class="mb-3">
+                <button type="button" onclick="toggleHint('${q.id}')" class="no-print inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 transition">
+                  <svg class="w-3.5 h-3.5 transition-transform ${hintOpen ? 'rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                  <span>Expected Answer / Rubric Hint</span>
+                </button>
+                <div class="accordion-content ${hintOpen ? 'open' : ''}">
+                  <div class="mt-2 bg-white/90 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs text-slate-700 leading-relaxed">
+                    <strong class="text-slate-900">Hint:</strong> ${escapeHtml(q.hint)}
+                  </div>
+                </div>
+              </div>` : ''}
+
+            <!-- Scoring Bar & Compact Remark Input -->
+            <div class="pt-3 border-t ${isAsked ? 'border-emerald-200' : 'border-slate-100'} flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5">
+                ${buildStarsHtml(q.id, rating, false)}
+                <span class="text-xs font-bold ${rating ? 'text-amber-700' : 'text-slate-400'}">
+                  ${rating ? `${rating} / 5 • ${RATING_LABELS[rating]}` : 'Click a star to score &amp; mark asked'}
+                </span>
+              </div>
+              <div class="flex-1 lg:max-w-md">
+                <input type="text" id="note-${q.id}" value="${escapeHtml(noteVal)}"
+                  placeholder="Remark / quick note..."
+                  oninput="handleNoteInput('${q.id}', this.value)"
+                  class="w-full px-3 py-1.5 rounded-lg border ${isAsked ? 'border-emerald-300 bg-white/90' : 'border-slate-200 bg-slate-50'} focus:bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition" />
+              </div>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    // ===== ACTIONS & EVENT HANDLERS =====
+    window.markAsked = (qId) => {
+      const idx = currentSession.questions.findIndex(q => q.id === qId) + 1;
+      patchSession({
+        [`responses.${qId}.asked`]: true,
+        [`responses.${qId}.updatedAt`]: Date.now()
+      }, `Q${idx} was just marked as asked`, qId, 'emerald');
+      glowQueue.add(qId);
+      renderAll();
+    };
+
+    window.setRating = (qId, stars) => {
+      const idx = currentSession.questions.findIndex(q => q.id === qId) + 1;
+      patchSession({
+        [`responses.${qId}.asked`]: true,
+        [`responses.${qId}.rating`]: stars,
+        [`responses.${qId}.updatedAt`]: Date.now()
+      }, `Q${idx} marked asked • ${stars} ★`, qId, 'emerald');
+      glowQueue.add(qId);
+      renderAll();
+    };
+
+    window.resetQuestion = (qId) => {
+      const idx = currentSession.questions.findIndex(q => q.id === qId) + 1;
+      const prev = JSON.parse(JSON.stringify((currentSession.responses || {})[qId] || {}));
+      patchSession({
+        [`responses.${qId}.asked`]: false,
+        [`responses.${qId}.rating`]: null,
+        [`responses.${qId}.updatedAt`]: Date.now()
+      }, `Q${idx} reset to unasked`, qId, 'info');
+      renderAll();
+
+      showToast(`Q${idx} reset to unasked`, 'info', () => {
+        patchSession({
+          [`responses.${qId}.asked`]: !!prev.asked,
+          [`responses.${qId}.rating`]: prev.rating || null,
+          [`responses.${qId}.updatedAt`]: Date.now()
+        }, `Restored Q${idx}`, qId, 'emerald');
+        renderAll();
+      });
+    };
+
+    window.hoverStars = (btn, hovered) => {
+      btn.closest('.star-group').querySelectorAll('.star-btn').forEach(b => {
+        const n = Number(b.dataset.star);
+        const svg = b.querySelector('svg');
+        if (n <= hovered) {
+          b.classList.add('text-amber-500'); b.classList.remove('text-slate-300');
+          svg.setAttribute('fill', '#f59e0b'); svg.setAttribute('stroke', '#d97706');
+        } else {
+          b.classList.remove('text-amber-500'); b.classList.add('text-slate-300');
+          svg.setAttribute('fill', 'currentColor'); svg.setAttribute('stroke', 'none');
+        }
+      });
+    };
+
+    window.unhoverStars = (btn, actual) => {
+      btn.closest('.star-group').querySelectorAll('.star-btn').forEach(b => {
+        const n = Number(b.dataset.star);
+        const svg = b.querySelector('svg');
+        if (n <= actual) {
+          b.classList.add('text-amber-500'); b.classList.remove('text-slate-300');
+          svg.setAttribute('fill', '#f59e0b'); svg.setAttribute('stroke', '#d97706');
+        } else {
+          b.classList.remove('text-amber-500'); b.classList.add('text-slate-300');
+          svg.setAttribute('fill', 'currentColor'); svg.setAttribute('stroke', 'none');
+        }
+      });
+    };
+
+    window.handleProfileInput = (field, val) => {
+      clearTimeout(debounceTimers[field]);
+      debounceTimers[field] = setTimeout(() => patchSession({ [field]: val }), 300);
+    };
+
+    window.handleNoteInput = (qId, val) => {
+      clearTimeout(debounceTimers['note_' + qId]);
+      debounceTimers['note_' + qId] = setTimeout(() => {
+        patchSession({
+          [`responses.${qId}.note`]: val,
+          [`responses.${qId}.updatedAt`]: Date.now()
+        });
+      }, 350);
+    };
+
+    window.toggleHint = (qId) => {
+      if (openHints.has(qId)) openHints.delete(qId); else openHints.add(qId);
+      renderQuestions();
+    };
+
+    window.toggleNavigator = () => {
+      navOpen = !navOpen;
+      document.getElementById('navigator-panel').classList.toggle('hidden', !navOpen);
+      document.getElementById('nav-chevron').classList.toggle('rotate-90', navOpen);
+      document.getElementById('nav-toggle-label').textContent = navOpen ? 'Hide Grid' : 'Show Grid';
+    };
+
+    window.jumpToQuestion = (qId) => {
+      // Make sure question is visible by relaxing filters if needed
+      let target = document.getElementById('qcard-' + qId);
+      if (!target) {
+        statusFilter = 'all'; levelFilter = 'All'; hideAsked = false;
+        document.getElementById('hide-asked-toggle').checked = false;
+        document.getElementById('search-input').value = '';
+        renderAll();
+        target = document.getElementById('qcard-' + qId);
+      }
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('jump-flash');
+        void target.offsetWidth;
+        target.classList.add('jump-flash');
+      }
+    };
+
+    window.setStatusFilter = (k) => { statusFilter = k; renderStatusPills(); renderQuestions(); };
+    window.setLevelFilter = (l) => { levelFilter = l; renderLevelTabs(); renderQuestions(); };
+    window.setHideAsked = (v) => { hideAsked = v; renderQuestions(); };
+    window.setViewMode = (m) => { viewMode = m; renderViewButtons(); renderQuestions(); };
+    window.renderQuestions = renderQuestions;
+    window.togglePrintMode = (includeUnasked) => {
+      document.body.classList.toggle('print-asked-only', !includeUnasked);
+    };
+
+    // Modals
+    window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+
+    window.openCloudSetupModal = () => {
+      document.getElementById('firebase-config-input').value = localStorage.getItem(CUSTOM_CONFIG_KEY) || '';
+      document.getElementById('modal-cloud').classList.remove('hidden');
+    };
+
+    window.saveCustomFirebaseConfig = async () => {
+      const raw = document.getElementById('firebase-config-input').value.trim();
+      if (!raw) { showToast('Please paste a valid JSON config', 'amber'); return; }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.apiKey || !parsed.projectId) throw new Error('Missing apiKey or projectId');
+        localStorage.setItem(CUSTOM_CONFIG_KEY, JSON.stringify(parsed));
+        closeModal('modal-cloud');
+        showToast('Connecting to Firebase Cloud Sync…', 'emerald');
+        await initBackend();
+        await loadSession(currentSessionId, true);
+      } catch {
+        showToast('Invalid JSON format. Copy the exact firebaseConfig object.', 'red');
+      }
+    };
+
+    window.clearCustomFirebaseConfig = async () => {
+      localStorage.removeItem(CUSTOM_CONFIG_KEY);
+      document.getElementById('firebase-config-input').value = '';
+      closeModal('modal-cloud');
+      showToast('Switched back to Same-Browser Sync', 'info');
+      await initBackend();
+      await loadSession(currentSessionId, true);
+    };
+
+    window.openJoinModal = () => {
+      document.getElementById('join-code-input').value = '';
+      document.getElementById('modal-join').classList.remove('hidden');
+    };
+    window.submitJoinCode = async (e) => {
+      e.preventDefault();
+      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (!code) return;
+      closeModal('modal-join');
+      await loadSession(code, true);
+      showToast(`Joined session ${code}`, 'emerald');
+    };
+
+    window.createNewSession = async () => {
+      const code = genSessionCode();
+      await loadSession(code, true);
+      showToast(`Created new session ${code}`, 'emerald');
+    };
+
+    window.openCandidatesModal = () => {
+      renderCandidatesTable();
+      document.getElementById('modal-candidates').classList.remove('hidden');
+    };
+
+    function renderCandidatesTable() {
+      const body = document.getElementById('candidates-table-body');
+      if (!allSessions.length) {
+        body.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No saved sessions yet.</td></tr>`;
+        return;
+      }
+      body.innerHTML = allSessions.map(s => {
+        const st = computeStats(s);
+        const cur = s.id === currentSessionId;
+        return `<tr class="${cur ? 'bg-emerald-50/60' : 'hover:bg-slate-50'}">
+          <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(s.studentName || 'Unnamed Student')}</td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(s.interviewDate || '—')}</td>
+          <td class="py-2.5 px-3 font-mono text-[11px] font-semibold text-emerald-700">${escapeHtml(s.id)}</td>
+          <td class="py-2.5 px-3 text-center font-semibold text-slate-700">${st.asked} / ${st.total}</td>
+          <td class="py-2.5 px-3 text-center font-bold text-slate-800">${st.sum} / ${st.scored * 5}</td>
+          <td class="py-2.5 px-3 text-center font-bold text-amber-600">${st.avg.toFixed(1)} ★</td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <button onclick="openSession('${s.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${cur ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'} mr-1">${cur ? 'Active' : 'Open'}</button>
+            <button onclick="confirmDeleteSession('${s.id}')" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-red-600 hover:bg-red-50">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    window.openSession = async (id) => {
+      closeModal('modal-candidates');
+      await loadSession(id, false);
+      showToast(`Opened session ${id}`, 'info');
+    };
+
+    // Question Add/Edit/Delete & Bulk Import
+    window.openQuestionModal = (qId = null) => {
+      const title = document.getElementById('modal-question-title');
+      if (qId) {
+        const q = currentSession.questions.find(x => x.id === qId);
+        if (!q) return;
+        title.textContent = 'Edit Question';
+        document.getElementById('q-form-id').value = q.id;
+        document.getElementById('q-form-level').value = q.level;
+        document.getElementById('q-form-category').value = q.category;
+        document.getElementById('q-form-text').value = q.text;
+        document.getElementById('q-form-hint').value = q.hint || '';
+      } else {
+        title.textContent = 'Add Question';
+        document.getElementById('q-form-id').value = '';
+        document.getElementById('q-form-level').value = levelFilter !== 'All' ? levelFilter : 'Basic';
+        document.getElementById('q-form-category').value = '';
+        document.getElementById('q-form-text').value = '';
+        document.getElementById('q-form-hint').value = '';
+      }
+      document.getElementById('modal-question').classList.remove('hidden');
+    };
+
+    window.saveQuestionForm = (e) => {
+      e.preventDefault();
+      const id = document.getElementById('q-form-id').value;
+      const level = document.getElementById('q-form-level').value;
+      const category = document.getElementById('q-form-category').value.trim();
+      const text = document.getElementById('q-form-text').value.trim();
+      const hint = document.getElementById('q-form-hint').value.trim();
+      const updated = [...currentSession.questions];
+      if (id) {
+        const idx = updated.findIndex(q => q.id === id);
+        if (idx >= 0) updated[idx] = { ...updated[idx], level, category, text, hint };
+        patchSession({ questions: updated }, `Updated Q${idx + 1}`, id, 'info');
+      } else {
+        const nid = 'q' + Date.now();
+        updated.push({ id: nid, level, category, text, hint });
+        patchSession({ questions: updated }, `Added Q${updated.length}`, nid, 'emerald');
+      }
+      closeModal('modal-question');
+      renderAll();
+    };
+
+    window.openBulkImportModal = () => {
+      document.getElementById('bulk-textarea').value = '';
+      document.getElementById('modal-bulk').classList.remove('hidden');
+    };
+
+    window.handleBulkFile = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { document.getElementById('bulk-textarea').value = String(reader.result || ''); };
+      reader.readAsText(file);
+    };
+
+    window.submitBulkImport = () => {
+      const raw = document.getElementById('bulk-textarea').value.trim();
+      if (!raw) { showToast('Nothing to import', 'amber'); return; }
+      const mode = document.getElementById('bulk-mode').value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const parsed = lines.map((line, i) => {
+        const parts = line.includes('|') ? line.split('|').map(p => p.trim()) : line.split(',').map(p => p.trim());
+        if (parts.length >= 3) {
+          const lvl = ['Basic', 'Intermediate', 'Advanced', 'Practical'].find(x => x.toLowerCase() === parts[0].toLowerCase()) || 'Basic';
+          return { id: 'imp_' + Date.now() + '_' + i, level: lvl, category: parts[1] || 'General', text: parts[2], hint: parts[3] || '' };
+        }
+        return { id: 'imp_' + Date.now() + '_' + i, level: 'Basic', category: 'General', text: line, hint: '' };
+      });
+      const updated = mode === 'replace' ? parsed : [...currentSession.questions, ...parsed];
+      patchSession({ questions: updated }, `Imported ${parsed.length} questions`, null, 'emerald');
+      closeModal('modal-bulk');
+      renderAll();
+      showToast(`Imported ${parsed.length} questions`, 'emerald');
+    };
+
+    let confirmCb = null;
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      confirmCb = onOk;
+      document.getElementById('confirm-ok-btn').onclick = () => { closeModal('modal-confirm'); if (confirmCb) confirmCb(); };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    window.confirmDeleteQuestion = (qId) => {
+      openConfirm('Delete Question', 'Remove this question from the current session?', () => {
+        const updated = currentSession.questions.filter(q => q.id !== qId);
+        patchSession({ questions: updated }, 'Deleted a question', null, 'info');
+        renderAll();
+      });
+    };
+
+    window.confirmDeleteSession = (id) => {
+      openConfirm('Delete Session', `Permanently delete session ${id}?`, async () => {
+        if (useCloud && user) {
+          try { await deleteDoc(interviewDocRef(id)); } catch (e) { console.error(e); }
+        } else {
+          const map = localGetAll();
+          delete map[id];
+          localSaveAll(map);
+          refreshLocalList();
+        }
+        showToast(`Deleted session ${id}`, 'info');
+        if (id === currentSessionId) {
+          const next = allSessions.find(s => s.id !== id);
+          await loadSession(next ? next.id : genSessionCode(), true);
+        }
+        renderCandidatesTable();
+      });
+    };
+
+    // Clipboard helper
+    function copyText(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast(msg, 'emerald'); } catch { showToast('Copy failed', 'amber'); }
+      ta.remove();
+    }
+
+    window.copySessionLink = () => {
+      const url = `${window.location.href.split('#')[0]}#session=${encodeURIComponent(currentSessionId)}`;
+      copyText(url, `Live link copied (${currentSessionId})`);
+    };
+
+    window.copySummary = () => {
+      const s = currentSession;
+      const st = computeStats(s);
+      const resMap = s.responses || {};
+      const lines = [
+        `Student Interview Summary`,
+        `Student: ${s.studentName || 'Unnamed Student'}`,
+        `Date: ${s.interviewDate || '—'}`,
+        `Track: ${s.track || '—'}`,
+        `Session: ${s.id}`,
+        ``,
+        `Asked: ${st.asked} / ${st.total}`,
+        `Total Marks: ${st.sum} / ${st.scored * 5}`,
+        `Average Rating: ${st.avg.toFixed(1)} / 5.0 ★`,
+        ``,
+        `Level Breakdown:`,
+        ...['Basic', 'Intermediate', 'Advanced', 'Practical'].map(l => {
+          const b = st.byLevel[l] || { asked: 0, total: 0, avg: 0 };
+          return `• ${l}: ${b.asked}/${b.total} asked | Avg ${b.avg.toFixed(1)}★`;
+        })
+      ];
+      const scoredLines = [];
+      s.questions.forEach((q, idx) => {
+        const r = resMap[q.id];
+        if (r && (r.rating > 0 || r.note)) {
+          scoredLines.push(`Q${idx + 1} (${q.category}): ${r.rating ? r.rating + '★' : 'Pending'}${r.note ? ' — ' + r.note : ''}`);
+        }
+      });
+      if (scoredLines.length) lines.push('', 'Scored Q&A Notes:', ...scoredLines);
+      if (s.finalNotes) lines.push('', `Overall Notes: ${s.finalNotes}`);
+      copyText(lines.join('\n'), 'Summary copied to clipboard!');
+    };
+
+    window.exportCSV = () => {
+      const s = currentSession;
+      const st = computeStats(s);
+      const resMap = s.responses || {};
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [
+        ['Student Name', 'Interview Date', 'Session ID', 'Q#', 'Level', 'Category', 'Question', 'Status', 'Star Rating', 'Note']
+      ];
+      s.questions.forEach((q, idx) => {
+        const r = resMap[q.id] || {};
+        const isAsked = !!(r.asked || (typeof r.rating === 'number' && r.rating > 0));
+        rows.push([
+          s.studentName || '', s.interviewDate || '', s.id, `Q${idx + 1}`,
+          q.level, q.category, q.text, isAsked ? 'Asked' : 'Unasked',
+          r.rating > 0 ? r.rating : '', r.note || ''
+        ]);
+      });
+      rows.push([]);
+      rows.push(['SUMMARY', s.interviewDate || '', s.id, `${st.asked}/${st.total} asked`, '', '', `Total Marks: ${st.sum}/${st.scored * 5}`, '', st.avg.toFixed(2), s.finalNotes || '']);
+      const csv = rows.map(r => r.map(esc).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safe = (s.studentName || s.id).replace(/[^a-z0-9]/gi, '_');
+      a.download = `Interview_${safe}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exported successfully', 'emerald');
+    };
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', async () => {
+      await initBackend();
+      const targetId = getHashSession() || (allSessions[0] && allSessions[0].id) || genSessionCode();
+      await loadSession(targetId, true);
+    });
+  </script>
+</body>
+</html>
